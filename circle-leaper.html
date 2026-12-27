@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Circle Leaper</title>
+  <style>
+    :root { color-scheme: light; --blue:#168bff; --ink:#172033; --muted:#667085; --panel:#fff; --line:#e4e9f1; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:#f5f7fb; color:var(--ink); font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    header { padding:18px 22px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); background:#fff; }
+    h1 { margin:0; font-size:clamp(22px,3vw,30px); letter-spacing:-.7px; }
+    .coins { font-weight:800; color:#946200; background:#fff5d8; border:1px solid #f2dfaa; padding:9px 14px; border-radius:12px; white-space:nowrap; }
+    main { max-width:1180px; margin:0 auto; padding:20px; display:grid; grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr); gap:18px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; box-shadow:0 5px 20px #1b31500a; }
+    .game-card { padding:16px; }
+    .game-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .game-top h2,.side h2 { margin:0; font-size:18px; }
+    .stats { display:flex; gap:14px; color:var(--muted); font-size:14px; flex-wrap:wrap; }
+    .stats strong { color:var(--ink); }
+    #playfield { position:relative; height:min(62vh,480px); min-height:300px; overflow:hidden; border-radius:12px; background:#fff; border:1px solid #edf0f5; touch-action:manipulation; cursor:pointer; }
+    #ball { position:absolute; width:34px; height:34px; border-radius:50%; background:#238cff; left:50%; top:35%; transform:translate(-50%,-50%); box-shadow:inset -4px -5px 0 #086bd0; }
+    #floor { position:absolute; height:9px; background:#168bff; left:0; right:0; bottom:0; }
+    #overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; background:#ffffffd9; }
+    #overlay[hidden] { display:none; }
+    .overlay-box { max-width:310px; }
+    .overlay-box h3 { margin:0 0 7px; font-size:25px; }
+    .overlay-box p { color:var(--muted); margin:0 0 15px; }
+    button { font:inherit; font-weight:700; border:0; border-radius:11px; padding:10px 14px; cursor:pointer; background:var(--blue); color:white; }
+    button.secondary { background:#edf4ff; color:#075eb7; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .controls { display:flex; gap:9px; flex-wrap:wrap; margin-top:13px; }
+    .hint { color:var(--muted); font-size:13px; margin:10px 2px 0; }
+    .side { padding:16px; display:flex; flex-direction:column; gap:14px; }
+    .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+    .stat-box { background:#f7f9fc; border:1px solid #edf0f5; padding:11px; border-radius:12px; }
+    .stat-box span { display:block; color:var(--muted); font-size:12px; }
+    .stat-box strong { font-size:20px; }
+    .shop-item { border:1px solid var(--line); border-radius:13px; padding:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .shop-item p { margin:3px 0 0; color:var(--muted); font-size:13px; }
+    .shop-item button { flex-shrink:0; padding:9px 11px; font-size:13px; }
+    .section-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .tag { color:#075eb7; background:#edf4ff; padding:4px 8px; border-radius:99px; font-size:12px; font-weight:700; }
+    .small-note { color:var(--muted); font-size:12px; margin:0; }
+    .achievement { display:flex; justify-content:space-between; gap:10px; font-size:13px; padding:7px 0; border-bottom:1px solid #f0f2f6; }
+    .achievement:last-child { border-bottom:0; }
+    .locked { color:#98a2b3; }
+    @media (max-width:760px) { main { grid-template-columns:1fr; padding:12px; } #playfield { height:48vh; min-height:270px; } header { padding:14px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Circle Leaper</h1>
+    <div class="coins">🪙 <span id="coinCount">0</span> coins</div>
+  </header>
+  <main>
+    <section class="card game-card">
+      <div class="game-top">
+        <h2>Game</h2>
+        <div class="stats"><span>Streak: <strong id="streak">0</strong></span><span>PB: <strong id="pb">0</strong></span></div>
+      </div>
+      <div id="playfield" aria-label="Game area. Tap or click to bounce the ball while the game is running.">
+        <div id="ball"></div><div id="floor"></div>
+        <div id="overlay">
+          <div class="overlay-box"><h3 id="overlayTitle">Ready?</h3><p id="overlayText">Tap start, then tap the game area to keep the circle in the air.</p><button id="startBtn">Start game</button></div>
+        </div>
+      </div>
+      <div class="controls"><button id="pauseBtn" class="secondary" disabled>⏸ Pause</button><button id="restartBtn" class="secondary">↻ Restart</button></div>
+      <p class="hint">Tap or click the game area to bounce. If the circle touches the blue floor, the round ends.</p>
+    </section>
+    <aside class="card side">
+      <div class="section-title"><h2>Your progress</h2><span class="tag" id="incomeTag">+10 / sec</span></div>
+      <div class="stat-grid">
+        <div class="stat-box"><span>Personal best</span><strong id="sidePb">0</strong></div>
+        <div class="stat-box"><span>Current streak</span><strong id="sideStreak">0</strong></div>
+        <div class="stat-box"><span>Coin income</span><strong id="income">10/s</strong></div>
+        <div class="stat-box"><span>Rebirths</span><strong id="rebirths">0 / 1</strong></div>
+      </div>
+      <div class="section-title"><h2>Shop</h2><span class="tag">In-game coins</span></div>
+      <div class="shop-item"><div><strong>Coin income upgrade</strong><p>+50 coins every second · Owned: <b id="upgradeCount">0</b></p><p>Cost: 1,000 coins each</p></div><button id="upgradeBtn">Buy · 1,000</button></div>
+      <div class="shop-item"><div><strong>Rebirth</strong><p>One-time reset for a fresh run.</p><p>Cost: 500,000 coins</p></div><button id="rebirthBtn">Rebirth</button></div>
+      <p class="small-note">Coin income runs only while a round is active. Pausing or game over stops income.</p>
+      <div class="section-title"><h2>Skins</h2><span class="tag">Coming soon</span></div>
+      <p class="small-note">More circle colours will be unlockable here.</p>
+      <div class="section-title"><h2>Achievements</h2></div>
+      <div id="achievements">
+        <div class="achievement"><span>First bounce</span><b id="achBounce" class="locked">🔒</b></div>
+        <div class="achievement"><span>10 streak</span><b id="ach10" class="locked">🔒</b></div>
+        <div class="achievement"><span>Personal best 25</span><b id="ach25" class="locked">🔒</b></div>
+      </div>
+    </aside>
+  </main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const field = $('playfield'), ball = $('ball'), overlay = $('overlay');
+  let coins = 0, upgrades = 0, rebirthUsed = false;
+  let running = false, paused = false, gameOver = false;
+  let streak = 0, pb = 0, y = 0, velocity = 0, lastFrame = 0, coinTimer = 0, raf = 0;
+  const gravity = 1250, bounceVelocity = -470, ballRadius = 17;
+  const floorY = () => field.clientHeight - 9 - ballRadius;
+  const incomePerSecond = () => 10 + upgrades * 50;
+  function updateUI() {
+    $('coinCount').textContent = Math.floor(coins).toLocaleString();
+    $('streak').textContent = streak; $('sideStreak').textContent = streak;
+    $('pb').textContent = pb; $('sidePb').textContent = pb;
+    $('income').textContent = incomePerSecond() + '/s'; $('incomeTag').textContent = '+' + incomePerSecond() + ' / sec';
+    $('upgradeCount').textContent = upgrades; $('rebirths').textContent = rebirthUsed ? '1 / 1' : '0 / 1';
+    $('upgradeBtn').disabled = coins < 1000;
+    $('rebirthBtn').disabled = coins < 500000 || rebirthUsed;
+    $('pauseBtn').disabled = !running;
+    $('pauseBtn').textContent = paused ? '▶ Resume' : '⏸ Pause';
+    $('achBounce').textContent = pb >= 1 ? '✓' : '🔒'; $('achBounce').className = pb >= 1 ? '' : 'locked';
+    $('ach10').textContent = pb >= 10 ? '✓' : '🔒'; $('ach10').className = pb >= 10 ? '' : 'locked';
+    $('ach25').textContent = pb >= 25 ? '✓' : '🔒'; $('ach25').className = pb >= 25 ? '' : 'locked';
+  }
+  function showOverlay(title, text, buttonText) {
+    $('overlayTitle').textContent = title; $('overlayText').textContent = text; $('startBtn').textContent = buttonText; overlay.hidden = false;
+  }
+  function placeBall() { ball.style.top = (y + ballRadius) + 'px'; }
+  function resetBall() { y = Math.max(40, field.clientHeight * .38 - ballRadius); velocity = 0; placeBall(); }
+  function startGame() {
+    cancelAnimationFrame(raf); streak = 0; resetBall(); running = true; paused = false; gameOver = false; coinTimer = 0; lastFrame = 0;
+    overlay.hidden = true; updateUI(); raf = requestAnimationFrame(frame);
+  }
+  function endGame() {
+    running = false; paused = false; gameOver = true; cancelAnimationFrame(raf); pb = Math.max(pb, streak);
+    showOverlay('Game over!', 'Your streak was ' + streak + '. Personal best: ' + pb + '.', 'Play again'); updateUI();
+  }
+  function frame(timestamp) {
+    if (!running || paused) return;
+    if (!lastFrame) lastFrame = timestamp;
+    const dt = Math.min((timestamp - lastFrame) / 1000, .035); lastFrame = timestamp;
+    velocity += gravity * dt; y += velocity * dt;
+    if (y >= floorY()) { y = floorY(); placeBall(); endGame(); return; }
+    placeBall();
+    coinTimer += dt;
+    while (coinTimer >= 1) { coins += incomePerSecond(); coinTimer -= 1; updateUI(); }
+    raf = requestAnimationFrame(frame);
+  }
+  function bounce() {
+    if (!running || paused) return;
+    velocity = bounceVelocity; streak++; pb = Math.max(pb, streak); updateUI();
+  }
+  field.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; bounce(); });
+  $('startBtn').addEventListener('click', () => {
+    if (paused && running) { paused = false; overlay.hidden = true; lastFrame = 0; updateUI(); raf = requestAnimationFrame(frame); }
+    else startGame();
+  });
+  $('restartBtn').addEventListener('click', startGame);
+  $('pauseBtn').addEventListener('click', () => {
+    if (!running) return;
+    if (!paused) { paused = true; cancelAnimationFrame(raf); showOverlay('Paused', 'Take your time in the shop. Your game and coin income are stopped.', 'Resume'); }
+    else { paused = false; overlay.hidden = true; lastFrame = 0; raf = requestAnimationFrame(frame); }
+    updateUI();
+  });
+  $('upgradeBtn').addEventListener('click', () => { if (coins >= 1000) { coins -= 1000; upgrades++; updateUI(); } });
+  $('rebirthBtn').addEventListener('click', () => {
+    if (coins < 500000 || rebirthUsed) return;
+    if (!confirm('Rebirth once? This resets your coins and coin upgrades.')) return;
+    coins = 0; upgrades = 0; rebirthUsed = true; updateUI();
+  });
+  window.addEventListener('resize', () => { if (!running) resetBall(); else { y = Math.min(y, floorY() - 1); placeBall(); } });
+  resetBall(); updateUI();
+})();
+</script>
+</body>
+</html>
